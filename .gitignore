@@ -1,0 +1,9 @@
+if (-not (Test-Path .gitignore)) {
+  @"
+backend/node_modules/
+backend/.env
+frontend/node_modules/
+*.log
+.DS_Store
+"@ | Out-File -Encoding UTF8 .gitignore
+}

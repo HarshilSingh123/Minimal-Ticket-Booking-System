@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Ticket Booking - Minimal Frontend</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .seat { width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; margin:4px; border:1px solid #333; cursor:pointer; }
+    .booked { background:#ddd; cursor:not-allowed; }
+    .selected { background:#b3e5fc; }
+  </style>
+</head>
+<body>
+  <h1>Ticket Booking (Minimal)</h1>
+  <div>
+    <label>API Base URL: <input id="apiBase" value="http://localhost:4000" size="40"/></label>
+    <button id="setBase">Set</button>
+  </div>
+  <hr/>
+  <div>
+    <h2>Shows</h2>
+    <div id="shows"></div>
+    <button id="refreshShows">Refresh</button>
+  </div>
+  <hr/>
+  <div id="showArea" style="display:none">
+    <h2 id="showTitle">Show</h2>
+    <div id="seatsGrid"></div>
+    <div style="margin-top:12px">
+      <button id="confirmBtn">Confirm Booking</button>
+    </div>
+  </div>
+  <script>
+    let API = document.getElementById('apiBase').value;
+    document.getElementById('setBase').onclick = ()=> {
+      API = document.getElementById('apiBase').value;
+      loadShows();
+    };
+    async function loadShows() {
+      const res = await fetch(API + '/shows');
+      const shows = await res.json();
+      const container = document.getElementById('shows');
+      container.innerHTML = '';
+      shows.forEach(s=>{
+        const el = document.createElement('div');
+        el.innerHTML = `<strong>${s.name}</strong> (id: ${s.id}) - available: ${s.available_seats}`;
+        const btn = document.createElement('button');
+        btn.textContent='Open';
+        btn.onclick = ()=> openShow(s.id, s.name);
+        el.appendChild(btn);
+        container.appendChild(el);
+      });
+    }
+    let currentShowId = null;
+    let seatsState = [];
+    let selected = new Set();
+    async function openShow(id,name) {
+      currentShowId = id;
+      document.getElementById('showArea').style.display='block';
+      document.getElementById('showTitle').textContent = name + ' (id ' + id + ')';
+      await loadSeats();
+    }
+    async function loadSeats() {
+      const res = await fetch(API + '/shows/' + currentShowId + '/seats');
+      seatsState = await res.json();
+      const grid = document.getElementById('seatsGrid');
+      grid.innerHTML = '';
+      seatsState.forEach(s=>{
+        const d = document.createElement('div');
+        d.className='seat ' + (s.status==='BOOKED' ? 'booked' : '');
+        d.textContent = s.seat_number;
+        d.onclick = ()=> {
+          if (s.status==='BOOKED') return;
+          if (selected.has(s.seat_number)) { selected.delete(s.seat_number); d.classList.remove('selected'); }
+          else { selected.add(s.seat_number); d.classList.add('selected'); }
+        };
+        grid.appendChild(d);
+      });
+    }
+    document.getElementById('confirmBtn').onclick = async ()=> {
+      if (!currentShowId) return alert('Open a show first');
+      if (selected.size===0) return alert('Select seats');
+      const seats = Array.from(selected);
+      const resp = await fetch(API + '/shows/' + currentShowId + '/book', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ user_id: 'web_user', seats })
+      });
+      const data = await resp.json();
+      alert('Response: ' + JSON.stringify(data));
+      selected.clear();
+      await loadSeats();
+    };
+    document.getElementById('refreshShows').onclick = loadShows;
+    loadShows();
+  </script>
+</body>
+</html>
